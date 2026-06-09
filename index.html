@@ -1,0 +1,346 @@
+<html>
+        <head><title>Downloaded HTML</title></head>
+        <body>
+            <pre style="white-space: pre-wrap; word-wrap: break-word;"><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Integration Calculator</title>make a name Repository and Description
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.24.1/plotly.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fb;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.1);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 24px;
+            color: #1e293b;
+            text-align: center;
+        }
+        .calculator-layout {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        @media (max-width: 768px) {
+            .calculator-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .sidebar {
+            background-color: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input:focus {
+            border-color: #3b82f6;
+        }
+        .limits-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .result-box {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            border-radius: 4px;
+        }
+        .result-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #1e40af;
+            font-weight: bold;
+        }
+        .result-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1d4ed8;
+            margin-top: 5px;
+            word-break: break-all;
+        }
+        .error {
+            color: #dc2626;
+            font-size: 14px;
+            margin-top: 5px;
+            display: none;
+        }
+        #plot {
+            width: 100%;
+            height: 450px;
+            background-color: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .help-text {
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Definite Integration Calculator</h1>
+    
+    <div class="calculator-layout">
+        <div class="sidebar">
+            <div class="input-group">
+                <label for="function-input">Function f(x)</label>
+                <input type="text" id="function-input" value="x^2 - 2*x" placeholder="e.g., x^2, sin(x), exp(x)">
+            </div>
+            
+            <div class="limits-group">
+                <div class="input-group">
+                    <label for="limit-a">Lower Limit (a)</label>
+                    <input type="number" id="limit-a" value="0" step="any">
+                </div>
+                <div class="input-group">
+                    <label for="limit-b">Upper Limit (b)</label>
+                    <input type="number" id="limit-b" value="3" step="any">
+                </div>
+            </div>
+
+            <div id="error-message" class="error"></div>
+
+            <div class="result-box">
+                <div class="result-title">Definite Integral Value</div>
+                <div id="result-display" class="result-value">0</div>
+            </div>
+
+            <div class="help-text">
+                <strong>Format Tips:</strong> Use <code>*</code> for multiplication (e.g., <code>2*x</code>), <code>^</code> for exponents (e.g., <code>x^2</code>). Functions like <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>log(x)</code>, and <code>exp(x)</code> are fully supported.
+            </div>
+        </div>
+
+        <div id="plot"></div>
+    </div>
+</div>
+
+<script>
+    // Grab DOM elements
+    const functionInput = document.getElementById('function-input');
+    const limitAInput = document.getElementById('limit-a');
+    const limitBInput = document.getElementById('limit-b');
+    const resultDisplay = document.getElementById('result-display');
+    const errorMessage = document.getElementById('error-message');
+
+    // Simpson's Rule implementation for numerical integration
+    function calculateIntegral(f, a, b, n = 1000) {
+        if (a === b) return 0;
+        
+        // Ensure standard left-to-right calculation orientation; flip sign later if b < a
+        const inverted = a > b;
+        if (inverted) {
+            let temp = a;
+            a = b;
+            b = temp;
+        }
+
+        const h = (b - a) / n;
+        let sum = f(a) + f(b);
+
+        for (let i = 1; i < n; i++) {
+            const x = a + i * h;
+            sum += i % 2 === 0 ? 2 * f(x) : 4 * f(x);
+        }
+
+        let integralValue = (h / 3) * sum;
+        return inverted ? -integralValue : integralValue;
+    }
+
+    // Principal update cycle
+    function updateCalculator() {
+        errorMessage.style.display = 'none';
+        const exprString = functionInput.value.trim();
+        const a = parseFloat(limitAInput.value);
+        const b = parseFloat(limitBInput.value);
+
+        if (!exprString || isNaN(a) || isNaN(b)) {
+            resultDisplay.textContent = "—";
+            return;
+        }
+
+        try {
+            // Parse math expression with math.js
+            const compiledExpr = math.compile(exprString);
+            const f = (x) => compiledExpr.evaluate({ x: x });
+
+            // Test execution to catch mathematical errors early (e.g., undefined syntax)
+            f(a);
+
+            // Compute the definite integral
+            const integralResult = calculateIntegral(f, a, b);
+            
+            // Format output safely
+            if (isNaN(integralResult) || !isFinite(integralResult)) {
+                resultDisplay.textContent = "Undefined/Infinite";
+            } else {
+                resultDisplay.textContent = Number(integralResult.toFixed(5)).toString();
+            }
+
+            // Generate graph visualization ranges
+            const minLimit = Math.min(a, b);
+            const maxLimit = Math.max(a, b);
+            const rangeSpan = maxLimit - minLimit;
+            
+            // Set dynamic graph window margins padding around limits
+            const padding = rangeSpan === 0 ? 5 : rangeSpan * 0.5; 
+            const xMin = minLimit - padding;
+            const xMax = maxLimit + padding;
+
+            const xValues = [];
+            const yValues = [];
+            const steps = 300;
+            const stepSize = (xMax - xMin) / steps;
+
+            // Generate primary function plot line coordinates
+            for (let i = 0; i <= steps; i++) {
+                const currentX = xMin + (i * stepSize);
+                try {
+                    const currentY = f(currentX);
+                    if (typeof currentY === 'number' && isFinite(currentY)) {
+                        xValues.push(currentX);
+                        yValues.push(currentY);
+                    } else {
+                        xValues.push(currentX);
+                        yValues.push(null); // Break graph over mathematical gaps/asymptotes
+                    }
+                } catch(e) {
+                    xValues.push(currentX);
+                    yValues.push(null);
+                }
+            }
+
+            // Generate shaded calculation area polygon array coordinates
+            const xShade = [];
+            const yShade = [];
+            const shadeSteps = 200;
+            const shadeStepSize = (b - a) / shadeSteps;
+
+            // Anchor path at starting boundary baseline
+            xShade.push(a);
+            yShade.push(0);
+
+            for (let i = 0; i <= shadeSteps; i++) {
+                const currentX = a + (i * shadeStepSize);
+                try {
+                    const currentY = f(currentX);
+                    xShade.push(currentX);
+                    yShade.push(isFinite(currentY) && !isNaN(currentY) ? currentY : 0);
+                } catch(e) {
+                    xShade.push(currentX);
+                    yShade.push(0);
+                }
+            }
+
+            // Finish path anchor at ending boundary baseline
+            xShade.push(b);
+            yShade.push(0);
+
+            // Configure Plotly tracking datasets
+            const traceFunction = {
+                x: xValues,
+                y: yValues,
+                type: 'scatter',
+                mode: 'lines',
+                name: `f(x) = ${exprString}`,
+                line: { color: '#2563eb', width: 3 }
+            };
+
+            const traceIntegralArea = {
+                x: xShade,
+                y: yShade,
+                fill: 'toself',
+                fillcolor: 'rgba(59, 130, 246, 0.3)',
+                type: 'scatter',
+                mode: 'none',
+                name: 'Integrated Area',
+                hoverinfo: 'skip'
+            };
+
+            const layout = {
+                margin: { t: 20, r: 20, b: 40, l: 50 },
+                hovermode: 'closest',
+                xaxis: {
+                    zeroline: true,
+                    zerolinecolor: '#94a3b8',
+                    zerolinewidth: 1.5,
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    zeroline: true,
+                    zerolinecolor: '#94a3b8',
+                    zerolinewidth: 1.5,
+                    gridcolor: '#e2e8f0'
+                },
+                showlegend: false
+            };
+
+            const config = { responsive: true, displayModeBar: false };
+
+            Plotly.newPlot('plot', [traceIntegralArea, traceFunction], layout, config);
+
+        } catch (err) {
+            errorMessage.textContent = "Error: Invalid mathematical expression.";
+            errorMessage.style.display = 'block';
+            resultDisplay.textContent = "—";
+        }
+    }
+
+    // Attach listeners to trigger update instantly when parameters are altered
+    functionInput.addEventListener('input', updateCalculator);
+    limitAInput.addEventListener('input', updateCalculator);
+    limitBInput.addEventListener('input', updateCalculator);
+
+    // Initial render call on window initialization
+    window.onload = updateCalculator;
+</script>
+
+</body>
+</html></pre>
+        </body>
+    </html>
